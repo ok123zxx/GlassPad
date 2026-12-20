@@ -1,0 +1,14 @@
+# Build outputs
+build/
+*.app/
+*.dSYM/
+
+# Runtime capture logs
+logs/
+*.log
+
+# Local developer overrides
+.signing.local
+.DS_Store
+.swiftpm/
+.build/
