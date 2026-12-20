@@ -12,3 +12,11 @@ logs/
 .DS_Store
 .swiftpm/
 .build/
+
+# Intermediate CAD exports, local archives & Blender files
+cad/export/
+*.zip
+*.blend
+*.blend1
+__pycache__/
+*.pyc

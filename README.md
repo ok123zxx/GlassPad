@@ -49,8 +49,24 @@ flowchart LR
 | 部件 | 实测选品 | 参考价格 | 说明 |
 |---|---|---:|---|
 | 8.4 寸 4:3 电容玻璃套件 | [信塬科技 TP084（含奕力 ILITEK 2511 控制板 + USB 线）](https://item.taobao.com/item.htm?id=626915010963) | ¥85.5 | 外形 `183.7 × 141.6 mm`，有效区约 `171 × 128 mm`，接近苹果妙控板 `160 × 114.9 mm`，实测 152 Hz 10 点 |
-| 绝缘底板 / 3D 打印外壳（可选） | 自制或代打印 | ¥20～40 | 控制板需垫绝缘垫，屏蔽圆环需绝缘包扎 |
-| **合计** | — | **约 ¥110～145** | 不到原装苹果妙控板价格的 1/6 |
+| 绝缘底板 / 3D 打印外壳（可选） | [自研参数化 3D 打印外壳](docs/04-enclosure-cad-and-printing.md) | ¥45～120 | 内置隐藏电控舱 + 磁环/接地环绝缘收纳 |
+| **合计** | — | **约 ¥130～205** | 不到原装苹果妙控板价格的 1/5 |
+
+---
+
+## 3D 打印外壳与一体化托盘（GlassPad Modular Dock）
+
+![GlassPad Modular Dock 3D 外壳渲染图](cad/renders/hero.png)
+
+为 8.4 寸 TP084 电容玻璃与常见 78 键 10 寸蓝牙小键盘量身设计的模块化分体底座（组合占地 `448 × 156 × 26.3 mm`，统一 `6.5°` 人体工学倾角）：
+
+- **电控全隐藏与防干扰隔离**：底部服务盖收纳 `ILITEK 2511` 控制板、USB 磁环与绝缘接地环，针对 TP084 背面无屏蔽层特性提供 `≥ 8.0 mm` 实体+空气隔距，彻底避免电容干扰。
+- **顶部零拼缝隐藏燕尾榫**：触控板与键盘托盘支持垂直抬起秒拆与自锁拼接，独立使用时键盘托盘侧边完全平整。
+- **即下即打**：3 个零件均 `≤ 255 mm` 并已通过 OpenCASCADE 零干涉与 DFM 壁厚/悬垂校核，可直接提交淘宝 / 嘉立创三维猴 SLA 光固化或 256×256 FDM 打印。
+
+- **[外壳 3D CAD 设计、淘宝代打与装配指南](docs/04-enclosure-cad-and-printing.md)**：实物标定参数、防干扰剖面验证、打印下单工艺建议与防呆装配步骤。
+- **[Build123d 参数化 CAD 源码](cad/glasspad_enclosure.py)**：顶部 `Section 1` 集中参数化，修改小键盘或玻璃实测尺寸后 3 秒重出全套模型。
+- **[淘宝 / 嘉立创三维猴 3D 打印成品包](cad/taobao_print_pack/)**：内含 3 个零件的 `.STEP` 与 `.STL` 双格式成品文件（`01_trackpad_body`、`02_trackpad_bottom_cover`、`03_keyboard_dock`）。
 
 ---
 
@@ -62,6 +78,8 @@ flowchart LR
   详述 `ILITEK 2511` 850 字节 HID 描述符位级解析、Windows THQA 多指握手原理、DriverKit 独占接管机制、多指手势状态机、原生连续滚动 / 缩放 / 1:1 切桌面实现与离线回放框架。
 - **[03 - 实战踩坑与调优复盘](docs/03-engineering-retrospective.md)**  
   真实开发过程中的 7 个典型深坑与量化排查实录（单指 `0x05` 唤醒、抬手误弹 `Copy` 右键、快滑断指续算、macOS 27 切桌面失效、三指拖移与四指状态打架、`AppleUserHIDEventDriver` 漏发事件导致光标/滚动条狂闪、本地证书永久保权）。
+- **[04 - 外壳参数化 3D CAD 设计、淘宝代打与装配指南](docs/04-enclosure-cad-and-printing.md)**  
+  完整记录左 78 键小键盘托盘 + 右 8.4 寸 TP084 妙控板外壳的参数化 CAD 架构、电容防干扰隔距验证、DFM 审核数据、淘宝/三维猴打印参数与防呆装配教程。
 
 ---
 
@@ -130,7 +148,7 @@ swiftc -swift-version 5 -parse-as-library -framework AppKit -framework CoreGraph
 - [ ] **自定义快捷键控制面板模式**：一键切换模式，将玻璃划分为可定制网格按键区（音量、亮度、切换常用 App、自定义组合键），支持玻璃下垫自定义打印布局图。
 - [ ] **开机自启动（`SMAppService`）与启动静默隐藏到菜单栏**。
 - [ ] **边缘防误触屏蔽区**（Palm Rejection / 掌根防误触设置）。
-- [ ] **8.4 寸 4:3 倾斜外壳 3D 打印 STL 模型**（隐藏 `ILITEK 2511` 控制板与 FPC 排线）。
+- [x] **8.4 寸 4:3 倾斜外壳 3D 打印 STL / STEP 模型**（已上线，隐藏 `ILITEK 2511` 控制板、FPC 排线与 USB 磁环，详见 [docs/04-enclosure-cad-and-printing.md](docs/04-enclosure-cad-and-printing.md) 与 [cad/taobao_print_pack/](cad/taobao_print_pack/)）。
 
 ## 致谢与参考
 
