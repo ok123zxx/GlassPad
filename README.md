@@ -46,11 +46,12 @@ flowchart LR
 
 实际验证硬件清单（详细调研对比、16 寸贴屏选品及接线绝缘指南见 [docs/01-exploration-and-hardware.md](docs/01-exploration-and-hardware.md)）：
 
-| 部件 | 实测选品 | 参考价格 | 说明 |
+| 部件 | 实测选品与淘宝链接 | 参考价格 | 说明 |
 |---|---|---:|---|
 | 8.4 寸 4:3 电容玻璃套件 | [信塬科技 TP084（含奕力 ILITEK 2511 控制板 + USB 线）](https://item.taobao.com/item.htm?id=626915010963) | ¥85.5 | 外形 `183.7 × 141.6 mm`，有效区约 `171 × 128 mm`，接近苹果妙控板 `160 × 114.9 mm`，实测 152 Hz 10 点 |
-| 绝缘底板 / 3D 打印外壳（可选） | [自研参数化 3D 打印外壳](docs/04-enclosure-cad-and-printing.md) | ¥45～120 | 内置隐藏电控舱 + 磁环/接地环绝缘收纳 |
-| **合计** | — | **约 ¥130～205** | 不到原装苹果妙控板价格的 1/5 |
+| 3D 打印外壳（左键盘托盘 + 右触控板整套 3 件） | [peridona服务旗舰店](https://detail.tmall.com/item.htm?id=737753798139) / [wenext未来工场](https://detail.tmall.com/item.htm?id=640086302281) | ¥190～197 | 工业级 SLA 白色光固化树脂（9400 / R4600，顺丰包邮）；单打触控板两件约 ¥98，详见 [docs/04](docs/04-enclosure-cad-and-printing.md) |
+| 外壳配套小五金（脚垫 / M3 螺丝 / EVA / 磁铁） | [12×2mm 硅胶脚垫](https://item.taobao.com/item.htm?id=942127070376) · [M3×6 沉头螺丝](https://item.taobao.com/item.htm?id=39761255801) · [1mm 白色 EVA](https://detail.tmall.com/item.htm?id=984063225751) · [6×2mm 强磁铁](https://detail.tmall.com/item.htm?id=1011093104466) | 约 ¥13 | 全套包邮，脚垫防滑兼隔绝金属桌面电容干扰；磁铁为可选升级 |
+| **合计（裸板 / 含整套一体化光固化外壳）** | — | **¥85.5 / 约 ¥288** | 远低于苹果原装妙控板，且附带一体化键盘拼接底座 |
 
 ---
 
