@@ -36,7 +36,7 @@ macOS 对外置 USB 触摸屏的原生支持极为有限：即使硬件标称「
 在第一阶段，我们针对实际连接到 Mac mini 的 16 英寸便携副屏做了精准尺寸测绘与淘宝选品。
 
 ### 2.1 目标副屏参数（实测 + 商品规格）
-- **整机参考**：[2.5K 便携显示器 16 英寸 160Hz（Housi HD135）](https://item.taobao.com/item.htm?id=953033172246)
+- **整机参考**：[2.5K 便携显示器 16 英寸 160Hz（Housi HD135）](https://s.click.taobao.com/t?e=m%3D2%26s%3D9YuBoFlg35hw4vFB6t2Z2ueEDrYVVa64Dm1dJ6eadalyINtkUhsv0O0%2FeJw1bMx9%2BMA8A9f2ev3Fz6WMboftP1fZGITd1FPNrHR8k1qlnvuNtp5SlHPp7fMl61FAzWXklQB%2BdOAdYbuj4JsdkZDDj0Mq8JNf4aFXm11%2Ff080Ts6ySbHmSI7wOtef%2FroYqRldJP%2BzuC%2FmJjHVmbE9kfz8nkPrXvQ4Dht7FDrElzPHDiYKUXWK0%2Fr%2B9arx4rlJBPzFD08GSn3gmGb0HgKX0mLjdk%2FuprW1TdmBLeMqtJBmsqASIz%2BVIb9tlEL4GhwHACcOlQ%2BlvZuIsuDGJe8N%2FwNpGw%3D%3D&union_lens=lensId%3APUB%401797865892%402107b236_0d48_1a29928694e_e142%4001%40eyJmbG9vcklkIjoxMTUxNTgsInNwbUIiiOiiJfcG9ydGFsX3YyX3Rvb2xfbGlua3NfcGFnZV9ob21lX2luZGV4X2h0bSJ9)
 - **液晶面板**：京东方 `NE160QDM-NY1`（[面板详细规格](https://www.twscreen.com/zh-CN/lcdpanel/24553)）
 - **核心规格**：16 英寸 16:10，2560 × 1600 @ 160 Hz，有效显示区 `344.68 × 215.42 mm`，整机外形 `357 × 230 mm`。
 
