@@ -161,5 +161,6 @@ swiftc -swift-version 5 -parse-as-library -framework AppKit -framework CoreGraph
 
 ## 致谢与参考
 
+- [LINUX DO](https://linux.do/) — 感谢 LINUX DO 社区的开放分享氛围与佬友们的交流支持。
 - [TouchMyMac](https://github.com/jinghuichen/touchMyMac) — 提供了宝贵的 Windows 多指认证握手（`0xff00:0xc5`）、macOS 原生缩放手势与 macOS 27 `DockSwipe` 思路参考。
 - License: [MIT](LICENSE)
