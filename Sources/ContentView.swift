@@ -3,9 +3,9 @@ import AppKit
 
 @MainActor
 final class AppViewModel: ObservableObject {
-    @Published var mode: OperatingMode = .monitor
+    @Published var mode: OperatingMode
     @Published var settings: TrackpadSettings = .load()
-    @Published var permissions: PermissionState = PermissionsHelper.check()
+    @Published var permissions: PermissionState
     @Published var telemetry: TelemetrySnapshot = TelemetrySnapshot()
 
     let hidController = HIDController()
@@ -14,8 +14,12 @@ final class AppViewModel: ObservableObject {
     var onModeChanged: ((OperatingMode) -> Void)?
 
     init() {
+        let perms = PermissionsHelper.check()
+        let initialMode: OperatingMode = perms.accessibilityGranted ? .trackpad : .monitor
+        self.permissions = perms
+        self.mode = initialMode
         hidController.updateSettings(settings)
-        hidController.setMode(mode)
+        hidController.setMode(initialMode)
     }
 
     func start() {

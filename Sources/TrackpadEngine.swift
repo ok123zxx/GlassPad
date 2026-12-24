@@ -194,17 +194,30 @@ final class TrackpadEngine {
     private var clickTokenSeq: UInt64 = 0
 
     // Two-finger scroll inertia & timed event queue
-    private var scrollVelX: Double = 0 // pixels/sec
+    private struct ScrollSample {
+        let timestamp: Double
+        let dxPx: Double
+        let dyPx: Double
+    }
+    private var scrollSamples: [ScrollSample] = []
+    private var scrollVelX: Double = 0 // pixels/sec (active momentum velocity)
     private var scrollVelY: Double = 0
+    private var scrollRemX: Double = 0
+    private var scrollRemY: Double = 0
+    private var pendingInertiaVelX: Double = 0
+    private var pendingInertiaVelY: Double = 0
+    private var pendingInertiaDeadline: Double = 0
     private var isScrollPhaseActive: Bool = false
     private var isMomentumPhaseActive: Bool = false
     private var inertiaTimer: DispatchSourceTimer?
     private let asyncQueue = DispatchQueue(label: "com.glasspad.app.async", qos: .userInteractive)
     private let stateLock = NSLock()
 
-    // Callback for UI telemetry
+    // Callback for UI telemetry & test harnesses
     var onGestureEvent: ((String) -> Void)?
     var onSpikeFiltered: ((Double) -> Void)?
+    var onScrollPosted: ((Int32, Int32, Int64, Int64) -> Void)?
+    var enableInertiaInDryRun: Bool = false
 
     init(dryRun: Bool = false) {
         self.dryRun = dryRun
@@ -219,6 +232,8 @@ final class TrackpadEngine {
         stateLock.lock()
         defer { stateLock.unlock() }
         stopInertiaLocked()
+        clearPendingInertiaLocked()
+        scrollSamples.removeAll()
         endScrollPhaseIfNeededLocked()
         flushPendingClickUpLocked()
         cancelSpaceSwipeIfActiveLocked()
@@ -244,6 +259,8 @@ final class TrackpadEngine {
 
         if !enabled {
             stopInertiaLocked()
+            clearPendingInertiaLocked()
+            scrollSamples.removeAll()
             endScrollPhaseIfNeededLocked()
             flushPendingClickUpLocked()
             cancelSpaceSwipeIfActiveLocked()
@@ -470,8 +487,17 @@ final class TrackpadEngine {
 
         case .twoScrolling:
             if newCount == 1 {
+                let (vx, vy) = computeScrollLaunchVelocityLocked(now: now)
+                scrollSamples.removeAll()
                 endScrollPhaseIfNeededLocked()
-                startInertiaIfNeededLocked(settings: settings)
+                if hypot(vx, vy) > 120.0 {
+                    // Defer momentum until the trailing finger finishes lifting (avoids killing inertia on 2->1->0)
+                    pendingInertiaVelX = vx
+                    pendingInertiaVelY = vy
+                    pendingInertiaDeadline = now + 0.11
+                } else {
+                    clearPendingInertiaLocked()
+                }
                 state = .settling(until: now + 0.05)
             }
 
@@ -531,10 +557,14 @@ final class TrackpadEngine {
             }
 
         case .twoScrolling:
+            let (vx, vy) = computeScrollLaunchVelocityLocked(now: now)
+            scrollSamples.removeAll()
+            clearPendingInertiaLocked()
             endScrollPhaseIfNeededLocked()
-            startInertiaIfNeededLocked(settings: settings)
+            startInertiaLocked(vx: vx, vy: vy, settings: settings)
 
         case .threeSpaceSwiping(_, let lastProg, let vel, let lastMoveT):
+            clearPendingInertiaLocked()
             finishSpaceSwipeLocked(progress: lastProg, velocity: vel, lastMoveTime: lastMoveT, now: now)
 
         case .threePending(let t0, _, let frames, let accX, let accY):
@@ -561,6 +591,16 @@ final class TrackpadEngine {
         default:
             releaseLeftButtonIfNeededLocked()
         }
+
+        if pendingInertiaDeadline > 0 {
+            let vx = pendingInertiaVelX
+            let vy = pendingInertiaVelY
+            let deadline = pendingInertiaDeadline
+            clearPendingInertiaLocked()
+            if now <= deadline {
+                startInertiaLocked(vx: vx, vy: vy, settings: settings)
+            }
+        }
         state = .idle
     }
 
@@ -585,6 +625,9 @@ final class TrackpadEngine {
 
             // Start moving cursor responsively after just 0.55 mm (zero sticky deadzone!)
             if travelMM > 0.55 {
+                if travelMM > 1.2 {
+                    clearPendingInertiaLocked()
+                }
                 if settings.doubleTapToDrag && (t0 - lastTapTime) < 0.25 && travelMM > 1.4 {
                     flushPendingClickUpLocked()
                     pressLeftButtonLocked()
@@ -604,6 +647,7 @@ final class TrackpadEngine {
             }
 
         case .singleMoving(let id):
+            clearPendingInertiaLocked()
             if id == contact.id {
                 applyPointerDeltaLocked(contact: contact, dt: dt, settings: settings, dragging: false)
             } else {
@@ -693,11 +737,11 @@ final class TrackpadEngine {
                 onGestureEvent?(dDiffMM > 0 ? "双指放大" : "双指缩小")
             } else if cMoveMM > 1.1 {
                 allowTwoFingerTapInTouch = false
+                clearPendingInertiaLocked()
+                scrollSamples.removeAll()
                 state = .twoScrolling
-                scrollVelX = 0
-                scrollVelY = 0
                 beginScrollPhaseIfNeededLocked()
-                applyScrollLocked(cx: cx, cy: cy, dt: dt, settings: settings)
+                applyScrollLocked(cx: cx, cy: cy, now: now, dt: dt, settings: settings)
             } else {
                 state = .twoPending(
                     startTime: t0,
@@ -711,7 +755,7 @@ final class TrackpadEngine {
             }
 
         case .twoScrolling:
-            applyScrollLocked(cx: cx, cy: cy, dt: dt, settings: settings)
+            applyScrollLocked(cx: cx, cy: cy, now: now, dt: dt, settings: settings)
 
         case .twoPinching(let lastDist, let lastStepDist):
             if settings.nativeSmoothZoom {
@@ -733,6 +777,8 @@ final class TrackpadEngine {
             }
 
         case .idle:
+            clearPendingInertiaLocked()
+            scrollSamples.removeAll()
             allowTwoFingerTapInTouch = (peakFingersInTouch == 2)
             state = .twoPending(
                 startTime: now,
@@ -743,10 +789,10 @@ final class TrackpadEngine {
                 startDistMM: distMM,
                 maxTravelMM: 0
             )
-            scrollVelX = 0
-            scrollVelY = 0
 
         case .singlePending(let t0, _, _, _, let singleTravel, _):
+            clearPendingInertiaLocked()
+            scrollSamples.removeAll()
             allowTwoFingerTapInTouch = (peakFingersInTouch == 2 && (now - t0) < 0.085 && singleTravel < 2.5)
             state = .twoPending(
                 startTime: now,
@@ -757,10 +803,10 @@ final class TrackpadEngine {
                 startDistMM: distMM,
                 maxTravelMM: 0
             )
-            scrollVelX = 0
-            scrollVelY = 0
 
         default:
+            clearPendingInertiaLocked()
+            scrollSamples.removeAll()
             allowTwoFingerTapInTouch = false
             state = .twoPending(
                 startTime: now,
@@ -771,14 +817,12 @@ final class TrackpadEngine {
                 startDistMM: distMM,
                 maxTravelMM: 0
             )
-            scrollVelX = 0
-            scrollVelY = 0
         }
 
         prevCentroid = (cx, cy)
     }
 
-    private func applyScrollLocked(cx: Double, cy: Double, dt: Double, settings: TrackpadSettings) {
+    private func applyScrollLocked(cx: Double, cy: Double, now: Double, dt: Double, settings: TrackpadSettings) {
         guard let prevC = prevCentroid else { return }
         let dxMM = (cx - prevC.x) * settings.effectiveWidthMM
         let dyMM = (cy - prevC.y) * settings.effectiveHeightMM
@@ -789,8 +833,6 @@ final class TrackpadEngine {
         }
         // Ignore stationary 2-finger micro-tremor so overlay scrollbars never flicker while holding still
         if stepMM < 0.075 {
-            scrollVelX *= 0.6
-            scrollVelY *= 0.6
             return
         }
 
@@ -805,16 +847,22 @@ final class TrackpadEngine {
         if abs(finalX) >= 0.6 || abs(finalY) >= 0.6 {
             beginScrollPhaseIfNeededLocked()
             postScrollPixelsLocked(dx: Int32(finalX.rounded()), dy: Int32(finalY.rounded()), scrollPhase: 2, momentumPhase: 0)
-            let instVX = finalX / max(dt, 0.004)
-            let instVY = finalY / max(dt, 0.004)
-            scrollVelX = scrollVelX * 0.55 + instVX * 0.45
-            scrollVelY = scrollVelY * 0.55 + instVY * 0.45
+            scrollSamples.append(ScrollSample(timestamp: now, dxPx: finalX, dyPx: finalY))
+            let cutoff = now - 0.085
+            if let firstValid = scrollSamples.firstIndex(where: { $0.timestamp >= cutoff }) {
+                if firstValid > 0 {
+                    scrollSamples.removeFirst(firstValid)
+                }
+            } else {
+                scrollSamples.removeAll()
+            }
         }
     }
 
     // MARK: - 3 Fingers (Spaces / Mission Control OR Three-Finger Drag)
 
     private func handleThreeFingersLocked(contacts: [TouchContact], now: Double, dt: Double, settings: TrackpadSettings) {
+        clearPendingInertiaLocked()
         endScrollPhaseIfNeededLocked()
         endNativeMagnifyIfNeededLocked()
         allowTwoFingerTapInTouch = false
@@ -1009,6 +1057,7 @@ final class TrackpadEngine {
     // MARK: - 4+ Fingers
 
     private func handleFourPlusFingersLocked(contacts: [TouchContact], now: Double, settings: TrackpadSettings) {
+        clearPendingInertiaLocked()
         endScrollPhaseIfNeededLocked()
         endNativeMagnifyIfNeededLocked()
         releaseLeftButtonIfNeededLocked()
@@ -1099,37 +1148,93 @@ final class TrackpadEngine {
 
     // MARK: - Scroll Inertia
 
-    private func startInertiaIfNeededLocked(settings: TrackpadSettings) {
-        guard settings.scrollInertia && !dryRun else { return }
-        let speed = hypot(scrollVelX, scrollVelY)
-        guard speed > 140.0 else {
-            scrollVelX = 0
-            scrollVelY = 0
+    private func clearPendingInertiaLocked() {
+        pendingInertiaVelX = 0
+        pendingInertiaVelY = 0
+        pendingInertiaDeadline = 0
+    }
+
+    private func computeScrollLaunchVelocityLocked(now: Double) -> (Double, Double) {
+        guard let last = scrollSamples.last else { return (0, 0) }
+        // If fingers paused still on the glass for > 75ms before lifting, stop cleanly without inertia
+        if (now - last.timestamp) > 0.075 {
+            return (0, 0)
+        }
+        let cutoff = last.timestamp - 0.065
+        let recent = scrollSamples.filter { $0.timestamp >= cutoff }
+        guard !recent.isEmpty else { return (0, 0) }
+
+        var sumX = 0.0
+        var sumY = 0.0
+        for s in recent {
+            sumX += s.dxPx
+            sumY += s.dyPx
+        }
+        let span = max((last.timestamp - recent[0].timestamp) + 0.0066, 0.014)
+        return (sumX / span, sumY / span)
+    }
+
+    private func startInertiaLocked(vx: Double, vy: Double, settings: TrackpadSettings) {
+        guard settings.scrollInertia && (!dryRun || enableInertiaInDryRun) else { return }
+        let rawSpeed = hypot(vx, vy)
+        guard rawSpeed > 120.0 else {
+            stopInertiaLocked()
             return
         }
 
+        let maxSpeed = 7500.0
+        let scale = rawSpeed > maxSpeed ? (maxSpeed / rawSpeed) : 1.0
+        let initVX = vx * scale
+        let initVY = vy * scale
+
+        // Stop any previous momentum BEFORE loading new launch velocity (so stopInertiaLocked never wipes initVX/initVY)
         stopInertiaLocked()
-        isMomentumPhaseActive = true
+        scrollVelX = initVX
+        scrollVelY = initVY
+        scrollRemX = 0
+        scrollRemY = 0
+
+        let tickInterval = 0.012 // ~83 Hz smooth coasting
+        let decay = exp(-tickInterval / 0.24) // Apple-like smooth exponential tail (~0.951 per 12ms tick)
         var firstTick = true
+
+        let emitTickLocked: () -> Bool = { [weak self] in
+            guard let self = self else { return false }
+            if !firstTick {
+                self.scrollVelX *= decay
+                self.scrollVelY *= decay
+            }
+            if hypot(self.scrollVelX, self.scrollVelY) < 32.0 {
+                self.stopInertiaLocked()
+                return false
+            }
+            self.scrollRemX += self.scrollVelX * tickInterval
+            self.scrollRemY += self.scrollVelY * tickInterval
+            let stepX = Int32(self.scrollRemX.rounded(.towardZero))
+            let stepY = Int32(self.scrollRemY.rounded(.towardZero))
+            self.scrollRemX -= Double(stepX)
+            self.scrollRemY -= Double(stepY)
+
+            if stepX != 0 || stepY != 0 {
+                let mPhase: Int64 = firstTick ? 1 : 2 // Begin = 1, Continue = 2
+                firstTick = false
+                self.isMomentumPhaseActive = true
+                self.postScrollPixelsLocked(dx: stepX, dy: stepY, scrollPhase: 0, momentumPhase: mPhase)
+            }
+            return true
+        }
+
+        // Emit momentum Begin immediately for zero-gap handoff from scrollPhase=Ended
+        if !emitTickLocked() { return }
+
         let timer = DispatchSource.makeTimerSource(queue: asyncQueue)
-        timer.schedule(deadline: .now() + .milliseconds(16), repeating: .milliseconds(16))
+        timer.schedule(deadline: .now() + .milliseconds(12), repeating: .milliseconds(12), leeway: .milliseconds(2))
         timer.setEventHandler { [weak self] in
             guard let self = self else { return }
             self.stateLock.lock()
             defer { self.stateLock.unlock() }
-            self.scrollVelX *= 0.90
-            self.scrollVelY *= 0.90
-            if hypot(self.scrollVelX, self.scrollVelY) < 15.0 {
-                self.stopInertiaLocked()
-                return
-            }
-            let stepX = Int32((self.scrollVelX * 0.016).rounded())
-            let stepY = Int32((self.scrollVelY * 0.016).rounded())
-            if stepX != 0 || stepY != 0 {
-                let mPhase: Int64 = firstTick ? 1 : 2 // Begin = 1, Continue = 2
-                firstTick = false
-                self.postScrollPixelsLocked(dx: stepX, dy: stepY, scrollPhase: 0, momentumPhase: mPhase)
-            }
+            guard self.inertiaTimer === timer else { return }
+            _ = emitTickLocked()
         }
         inertiaTimer = timer
         timer.resume()
@@ -1144,6 +1249,8 @@ final class TrackpadEngine {
         }
         scrollVelX = 0
         scrollVelY = 0
+        scrollRemX = 0
+        scrollRemY = 0
     }
 
     private func beginScrollPhaseIfNeededLocked() {
@@ -1317,6 +1424,7 @@ final class TrackpadEngine {
     }
 
     private func postScrollPixelsLocked(dx: Int32, dy: Int32, scrollPhase: Int64 = 2, momentumPhase: Int64 = 0) {
+        onScrollPosted?(dx, dy, scrollPhase, momentumPhase)
         guard !dryRun else { return }
         if let ev = CGEvent(scrollWheelEvent2Source: eventSource, units: .pixel, wheelCount: 2, wheel1: dy, wheel2: dx, wheel3: 0) {
             ev.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
