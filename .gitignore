@@ -16,6 +16,7 @@ logs/
 # Intermediate CAD exports, local archives & Blender files
 cad/export/
 *.zip
+*.dmg
 *.blend
 *.blend1
 __pycache__/

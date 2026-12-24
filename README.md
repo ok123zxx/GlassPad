@@ -90,20 +90,34 @@ flowchart LR
 
 ---
 
-## 快速构建与运行
+## 快速安装与运行
 
 ### 环境要求
-- macOS 14.0+（已在 Apple Silicon + macOS 27.2.1 上完整实测）
-- Xcode Command Line Tools（`xcode-select --install`，仅需 `swiftc`，无需完整 Xcode）
+- macOS 14.0+（支持 Apple Silicon M 系列与 Intel Mac，已在 Apple Silicon + macOS 27.2.1 上完整实测）
 - 兼容标准 USB HID Multi-Touch 的 `ILITEK-TP` 触控板（`VID 0x222a / PID 0x0001`）
 
-### 1. 推荐：先建一个本地代码签名证书（避免每次重编译重授权）
+### 方式一：直接下载预编译版本（推荐，无需 Xcode）
+1. 前往 **[GitHub Releases 最新版本](https://github.com/ok123zxx/GlassPad/releases/latest)** 下载通用安装包 `GlassPad-v1.0.0-macOS-universal.dmg`（或 `.zip`）。
+2. 将 `GlassPad.app` 拖入 `/Applications`（应用程序文件夹）。
+3. **移除 macOS 隔离属性**（开源项目未购买 Apple Developer 年费公证，直接双击可能会提示「已损坏」或「无法验证开发者」），在「终端」中执行一行命令：
+   ```bash
+   xattr -cr /Applications/GlassPad.app
+   ```
+4. 打开 `GlassPad.app`，按下方「首次授予 macOS 权限」步骤勾选权限后即可使用。
+
+---
+
+### 方式二：从源码本地编译
+
+> 仅需 Xcode Command Line Tools（`xcode-select --install`，提供 `swiftc` 即可，无需完整 Xcode）。
+
+#### 1. 推荐：先建一个本地代码签名证书（避免每次重编译重授权）
 macOS 隐私授权（TCC）对临时签名（`--sign -`）按二进制哈希校验，每次重新编译都会导致权限失效。建议花 20 秒建一个本地自签名证书：
 1. 打开 **「钥匙串访问（Keychain Access）」**。
 2. 顶部菜单栏点：**钥匙串访问 → 证书助理 → 创建证书…**
 3. 填写：名称随意（如 `GlassPad Local Dev`）、身份类型 `自签名根证书`、证书类型 `代码签名`，点击创建完成。
 
-### 2. 编译并安装到 `/Applications/GlassPad.app`
+#### 2. 编译并安装到 `/Applications/GlassPad.app`
 ```bash
 git clone https://github.com/ok123zxx/GlassPad.git
 cd GlassPad
@@ -112,10 +126,12 @@ open /Applications/GlassPad.app
 ```
 > `build.sh` 会自动检测钥匙串中的本地代码签名证书（也可通过 `GLASSPAD_SIGN_IDENTITY="你的证书名" ./build.sh` 指定）；如果只需要编译到 `build/GlassPad.app` 而不覆盖 `/Applications`，运行 `INSTALL_APP=0 ./build.sh`。
 
-### 3. 首次授予 macOS 权限
+---
+
+### 首次授予 macOS 权限
 1. 打开 `GlassPad` 后，按界面顶部引导进入 **「系统设置 → 隐私与安全性 → 输入监控 / 辅助功能」**（macOS 27 合并为 **「设备控制和数据访问」**）。
 2. 添加并勾选 `/Applications/GlassPad.app`，然后 `⌘Q` 完全退出并重新打开一次。
-3. 看到左上角绿灯显示 **`ILITEK-TP · 已独占接管`**、多指握手显示 **`0x02=OK(max=10) · 0x06=OK(257B) ✅`** 即可切到 **「妙控板模式」** 使用！
+3. 看到左上角绿灯显示 **`ILITEK-TP · 已独占接管`**、多指握手显示 **`0x02=OK(max=10) · 0x06=OK(257B) ✅`** 即自动进入 **「妙控板模式」** 开始使用！
 
 > **第三方软件兼容性提示**：如果使用中遇到「连续多点程序坞图标会跳出 Finder 应用程序列表，随后单击窗口无法切换焦点」，通常是后台第三方划词翻译软件（实测如 **网易有道翻译** 的「划词翻译」）将双击误判为取词并卡死了系统左 `⌘` 键；关闭其双击自动划词取词（或改为快捷键触发）即可根治，详见 [docs/03-engineering-retrospective.md](docs/03-engineering-retrospective.md)。
 
