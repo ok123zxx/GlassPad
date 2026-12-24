@@ -57,15 +57,19 @@ flowchart LR
 
 ## 3D 打印外壳与一体化托盘（GlassPad Modular Dock）
 
-![GlassPad Modular Dock 3D 外壳渲染图](cad/renders/hero.png)
+![GlassPad Modular Dock 3D 打印成品实拍](docs/media/finished_desktop_assembly.jpg)
 
-为 8.4 寸 TP084 电容玻璃与常见 78 键 10 寸蓝牙小键盘量身设计的模块化分体底座（组合占地 `448 × 156 × 26.3 mm`，统一 `6.5°` 人体工学倾角）：
+![GlassPad 装壳后实机多指操作演示](docs/media/demo_operation.gif)
+
+> 🎬 **[观看完整 720p 实机操作演示视频](docs/media/demo_operation.mp4)** · 更多 3D CAD 渲染、内部走线实拍与单手拎起结构展示见 [docs/04-enclosure-cad-and-printing.md](docs/04-enclosure-cad-and-printing.md)
+
+为 8.4 寸 TP084 电容玻璃与常见 78 键 10 寸蓝牙小键盘量身设计的模块化分体底座（组合占地 `448 × 156 × 26.3 mm`，统一 `6.5°` 人体工学倾角，已完成白色 SLA 光固化实装验证）：
 
 - **电控全隐藏与防干扰隔离**：底部服务盖收纳 `ILITEK 2511` 控制板、USB 磁环与绝缘接地环，针对 TP084 背面无屏蔽层特性提供 `≥ 8.0 mm` 实体+空气隔距，彻底避免电容干扰。
-- **顶部零拼缝隐藏燕尾榫**：触控板与键盘托盘支持垂直抬起秒拆与自锁拼接，独立使用时键盘托盘侧边完全平整。
+- **顶部零拼缝隐藏燕尾榫**：触控板与键盘托盘支持垂直抬起秒拆与自锁拼接（单手拎起稳固不脱扣），独立使用时键盘托盘侧边完全平整。
 - **即下即打**：3 个零件均 `≤ 255 mm` 并已通过 OpenCASCADE 零干涉与 DFM 壁厚/悬垂校核，可直接提交淘宝 / 嘉立创三维猴 SLA 光固化或 256×256 FDM 打印。
 
-- **[外壳 3D CAD 设计、淘宝代打与装配指南](docs/04-enclosure-cad-and-printing.md)**：实物标定参数、防干扰剖面验证、打印下单工艺建议与防呆装配步骤。
+- **[外壳 3D CAD 设计、淘宝代打与实物装配实录](docs/04-enclosure-cad-and-printing.md)**：实物标定参数、防干扰剖面验证、淘宝打印报价与五金清单、内部走线实拍、成品展示与操作演示。
 - **[Build123d 参数化 CAD 源码](cad/glasspad_enclosure.py)**：顶部 `Section 1` 集中参数化，修改小键盘或玻璃实测尺寸后 3 秒重出全套模型。
 - **[淘宝 / 嘉立创三维猴 3D 打印成品包](cad/taobao_print_pack/)**：内含 3 个零件的 `.STEP` 与 `.STL` 双格式成品文件（`01_trackpad_body`、`02_trackpad_bottom_cover`、`03_keyboard_dock`）。
 
@@ -78,9 +82,9 @@ flowchart LR
 - **[02 - 技术架构与详细设计文档](docs/02-technical-design.md)**  
   详述 `ILITEK 2511` 850 字节 HID 描述符位级解析、Windows THQA 多指握手原理、DriverKit 独占接管机制、多指手势状态机、原生连续滚动 / 缩放 / 1:1 切桌面实现与离线回放框架。
 - **[03 - 实战踩坑与调优复盘](docs/03-engineering-retrospective.md)**  
-  真实开发过程中的 7 个典型深坑与量化排查实录（单指 `0x05` 唤醒、抬手误弹 `Copy` 右键、快滑断指续算、macOS 27 切桌面失效、三指拖移与四指状态打架、`AppleUserHIDEventDriver` 漏发事件导致光标/滚动条狂闪、本地证书永久保权）。
+  真实开发与实装使用过程中的 8 个典型深坑与量化排查实录（单指 `0x05` 唤醒、抬手误弹 `Copy` 右键、快滑断指续算、macOS 27 切桌面失效、三指拖移与四指状态打架、`AppleUserHIDEventDriver` 漏发事件导致光标/滚动条狂闪、本地证书永久保权、第三方划词翻译如网易有道翻译双击取词卡死 `Command` 键导致点程序坞跳 Finder 且无法切换焦点）。
 - **[04 - 外壳参数化 3D CAD 设计、淘宝代打与装配指南](docs/04-enclosure-cad-and-printing.md)**  
-  完整记录左 78 键小键盘托盘 + 右 8.4 寸 TP084 妙控板外壳的参数化 CAD 架构、电容防干扰隔距验证、DFM 审核数据、淘宝/三维猴打印参数与防呆装配教程。
+  完整记录左 78 键小键盘托盘 + 右 8.4 寸 TP084 妙控板外壳的参数化 CAD 架构、电容防干扰隔距验证、DFM 审核数据、淘宝/三维猴打印实测报价与配套五金清单，以及 **3D 打印收货实装过程、内部走线实拍、成品合体图与实机手势操作演示**。
 
 ---
 
@@ -110,6 +114,8 @@ open /Applications/GlassPad.app
 1. 打开 `GlassPad` 后，按界面顶部引导进入 **「系统设置 → 隐私与安全性 → 输入监控 / 辅助功能」**（macOS 27 合并为 **「设备控制和数据访问」**）。
 2. 添加并勾选 `/Applications/GlassPad.app`，然后 `⌘Q` 完全退出并重新打开一次。
 3. 看到左上角绿灯显示 **`ILITEK-TP · 已独占接管`**、多指握手显示 **`0x02=OK(max=10) · 0x06=OK(257B) ✅`** 即可切到 **「妙控板模式」** 使用！
+
+> **第三方软件兼容性提示**：如果使用中遇到「连续多点程序坞图标会跳出 Finder 应用程序列表，随后单击窗口无法切换焦点」，通常是后台第三方划词翻译软件（实测如 **网易有道翻译** 的「划词翻译」）将双击误判为取词并卡死了系统左 `⌘` 键；关闭其双击自动划词取词（或改为快捷键触发）即可根治，详见 [docs/03-engineering-retrospective.md](docs/03-engineering-retrospective.md)。
 
 ---
 
@@ -149,7 +155,7 @@ swiftc -swift-version 5 -parse-as-library -framework AppKit -framework CoreGraph
 - [ ] **自定义快捷键控制面板模式**：一键切换模式，将玻璃划分为可定制网格按键区（音量、亮度、切换常用 App、自定义组合键），支持玻璃下垫自定义打印布局图。
 - [ ] **开机自启动（`SMAppService`）与启动静默隐藏到菜单栏**。
 - [ ] **边缘防误触屏蔽区**（Palm Rejection / 掌根防误触设置）。
-- [x] **8.4 寸 4:3 倾斜外壳 3D 打印 STL / STEP 模型**（已上线，隐藏 `ILITEK 2511` 控制板、FPC 排线与 USB 磁环，详见 [docs/04-enclosure-cad-and-printing.md](docs/04-enclosure-cad-and-printing.md) 与 [cad/taobao_print_pack/](cad/taobao_print_pack/)）。
+- [x] **8.4 寸 4:3 倾斜外壳 3D 打印 STL / STEP 模型**（已完成工业级白色 SLA 打印实装验证，隐藏 `ILITEK 2511` 控制板、FPC 排线与 USB 磁环，详见 [docs/04-enclosure-cad-and-printing.md](docs/04-enclosure-cad-and-printing.md) 与 [cad/taobao_print_pack/](cad/taobao_print_pack/)）。
 
 ## 致谢与参考
 
