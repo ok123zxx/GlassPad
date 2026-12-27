@@ -124,7 +124,20 @@ final class TrackpadEngine {
         case singlePending(startTime: Double, startX: Double, startY: Double, id: Int, maxTravelMM: Double, movedCursor: Bool)
         case singleMoving(id: Int)
         case dragging(mode: DragMode, anchorID: Int, startTime: Double, accDXMM: Double, accDYMM: Double)
-        case twoPending(startTime: Double, frames: Int, ids: [Int], startCentroidX: Double, startCentroidY: Double, startDistMM: Double, maxTravelMM: Double)
+        case twoPending(
+            startTime: Double,
+            frames: Int,
+            id0: Int,
+            s0x: Double,
+            s0y: Double,
+            id1: Int,
+            s1x: Double,
+            s1y: Double,
+            startCentroidX: Double,
+            startCentroidY: Double,
+            startDistMM: Double,
+            maxTravelMM: Double
+        )
         case twoScrolling
         case twoPinching(lastDistMM: Double, lastStepDistMM: Double)
         case threePending(startTime: Double, lastThreeTime: Double, frames: Int, accDXMM: Double, accDYMM: Double)
@@ -185,9 +198,11 @@ final class TrackpadEngine {
     private var hasCursorPos: Bool = false
     private var lastPostedPos: CGPoint = .zero
 
-    // Click / Double-tap tracking (with realistic 35ms click-hold so AppKit never drops clicks!)
+    // Click / Double-tap tracking (with realistic 22ms click-hold so AppKit never drops clicks!)
     private var lastTapTime: Double = 0
     private var lastTapPos: CGPoint = .zero
+    private var lastTapPadX: Double = -1
+    private var lastTapPadY: Double = -1
     private var clickStreak: Int64 = 1
     private var isLeftButtonDown: Bool = false
     private var pendingClickUp: PendingClickUp? = nil
@@ -217,6 +232,7 @@ final class TrackpadEngine {
     var onGestureEvent: ((String) -> Void)?
     var onSpikeFiltered: ((Double) -> Void)?
     var onScrollPosted: ((Int32, Int32, Int64, Int64) -> Void)?
+    var onMagnifyPosted: ((Double, Int64) -> Void)?
     var enableInertiaInDryRun: Bool = false
 
     init(dryRun: Bool = false) {
@@ -505,7 +521,7 @@ final class TrackpadEngine {
             endNativeMagnifyIfNeededLocked()
             state = .settling(until: now + 0.07)
 
-        case .twoPending(let t0, let frames, _, _, _, _, let maxTravel):
+        case .twoPending(let t0, let frames, _, _, _, _, _, _, _, _, _, let maxTravel):
             let held = now - t0
             if newCount == 1 && peakFingersInTouch == 2 && allowTwoFingerTapInTouch &&
                 settings.twoFingerRightClick && frames >= 3 && held >= 0.020 && held < 0.25 && maxTravel < 5.0 {
@@ -537,10 +553,10 @@ final class TrackpadEngine {
         pendingTwoFingerTapDeadline = 0
 
         switch state {
-        case .singlePending(let t0, _, _, _, let maxTravel, _):
+        case .singlePending(let t0, let sx, let sy, _, let maxTravel, _):
             let held = now - t0
             if peakFingersInTouch == 1 && settings.tapToClick && held >= 0.014 && held < 0.22 && maxTravel < 3.5 {
-                performLeftClickLocked(now: now)
+                performLeftClickLocked(now: now, padX: sx, padY: sy)
                 onGestureEvent?(clickStreak > 1 ? "轻点左键 ×\(clickStreak)" : "单指轻点（左键）")
             }
 
@@ -548,7 +564,7 @@ final class TrackpadEngine {
             releaseLeftButtonIfNeededLocked()
             onGestureEvent?("结束拖拽")
 
-        case .twoPending(let t0, let frames, _, _, _, _, let maxTravel):
+        case .twoPending(let t0, let frames, _, _, _, _, _, _, _, _, _, let maxTravel):
             let held = now - t0
             if peakFingersInTouch == 2 && allowTwoFingerTapInTouch && settings.twoFingerRightClick &&
                 frames >= 3 && held >= 0.020 && held < 0.25 && maxTravel < 5.0 {
@@ -623,21 +639,32 @@ final class TrackpadEngine {
             let travelMM = hypot((contact.x - sx) * wMM, (contact.y - sy) * hMM)
             if travelMM > maxTravel { maxTravel = travelMM }
 
+            let tapGap = t0 - lastTapTime
+            let padDistFromLastTapMM = lastTapPadX >= 0
+                ? hypot((sx - lastTapPadX) * wMM, (sy - lastTapPadY) * hMM)
+                : Double.greatestFiniteMagnitude
+            let isDoubleTapDragEligible = settings.doubleTapToDrag
+                && tapGap >= 0.055 && tapGap <= 0.19
+                && padDistFromLastTapMM <= 10.0
+
             // Start moving cursor responsively after just 0.55 mm (zero sticky deadzone!)
             if travelMM > 0.55 {
                 if travelMM > 1.2 {
                     clearPendingInertiaLocked()
                 }
-                if settings.doubleTapToDrag && (t0 - lastTapTime) < 0.25 && travelMM > 1.4 {
-                    flushPendingClickUpLocked()
-                    pressLeftButtonLocked()
-                    state = .dragging(mode: .doubleTap, anchorID: contact.id, startTime: now, accDXMM: 0, accDYMM: 0)
-                    onGestureEvent?("轻点拖拽中")
-                    applyPointerDeltaLocked(contact: contact, dt: dt, settings: settings, dragging: true)
-                    return
+                if isDoubleTapDragEligible {
+                    if travelMM > 2.2 {
+                        flushPendingClickUpLocked()
+                        pressLeftButtonLocked()
+                        state = .dragging(mode: .doubleTap, anchorID: contact.id, startTime: now, accDXMM: 0, accDYMM: 0)
+                        onGestureEvent?("轻点拖拽中")
+                        applyPointerDeltaLocked(contact: contact, dt: dt, settings: settings, dragging: true)
+                        return
+                    }
+                } else {
+                    applyPointerDeltaLocked(contact: contact, dt: dt, settings: settings, dragging: false)
+                    movedCursor = true
                 }
-                applyPointerDeltaLocked(contact: contact, dt: dt, settings: settings, dragging: false)
-                movedCursor = true
             }
 
             if travelMM > 3.5 || (now - t0) > 0.21 {
@@ -717,25 +744,41 @@ final class TrackpadEngine {
         let distMM = hypot((c0.x - c1.x) * wMM, (c0.y - c1.y) * hMM)
 
         switch state {
-        case .twoPending(let t0, let frames, let ids, let scx, let scy, let sDist, var maxTravel):
+        case .twoPending(let t0, let frames, let id0, let s0x, let s0y, let id1, let s1x, let s1y, let scx, let scy, let sDist, var maxTravel):
             let cMoveMM = hypot((cx - scx) * wMM, (cy - scy) * hMM)
             let dDiffMM = distMM - sDist
             if cMoveMM > maxTravel { maxTravel = cMoveMM }
 
-            if settings.pinchToZoom && abs(dDiffMM) > 4.5 && abs(dDiffMM) > cMoveMM * 1.15 {
+            // Match individual finger displacement vectors by Contact ID to separate pinch from parallel scroll
+            let p0 = (c0.id == id0) ? c0 : (c1.id == id0 ? c1 : c0)
+            let p1 = (c1.id == id1) ? c1 : (c0.id == id1 ? c0 : c1)
+            let v0x = (p0.x - s0x) * wMM
+            let v0y = (p0.y - s0y) * hMM
+            let v1x = (p1.x - s1x) * wMM
+            let v1y = (p1.y - s1y) * hMM
+            let len0 = hypot(v0x, v0y)
+            let len1 = hypot(v1x, v1y)
+            let cosAngle: Double = (len0 > 0.4 && len1 > 0.4)
+                ? ((v0x * v1x + v0y * v1y) / (len0 * len1))
+                : 0.0
+
+            // Opposing-finger pinch triggers crisply at >= 2.2mm; thumb-anchored/asymmetric pinch at >= 2.8mm
+            let isOpposingPinch = abs(dDiffMM) >= 2.2 && cosAngle < -0.25
+            let isAnchoredPinch = abs(dDiffMM) >= 2.8 && abs(dDiffMM) > cMoveMM * 1.05 && cosAngle < 0.45
+            let isPinchAmbiguous = settings.pinchToZoom && abs(dDiffMM) >= 0.8 && abs(dDiffMM) >= cMoveMM * 0.85 && cosAngle < 0.5
+
+            if settings.pinchToZoom && (isOpposingPinch || isAnchoredPinch) {
                 allowTwoFingerTapInTouch = false
+                clearPendingInertiaLocked()
+                scrollSamples.removeAll()
                 if settings.nativeSmoothZoom {
                     beginNativeMagnifyLocked()
-                    let mag = (distMM / max(sDist, 5.0)) - 1.0
-                    if abs(mag) > 0.002 {
-                        postNativeMagnifyLocked(magnification: mag, phase: 2)
-                    }
                 } else {
                     sendZoomStepLocked(zoomIn: dDiffMM > 0)
                 }
                 state = .twoPinching(lastDistMM: distMM, lastStepDistMM: distMM)
                 onGestureEvent?(dDiffMM > 0 ? "双指放大" : "双指缩小")
-            } else if cMoveMM > 1.1 {
+            } else if cMoveMM > (isPinchAmbiguous ? 3.2 : 1.1) {
                 allowTwoFingerTapInTouch = false
                 clearPendingInertiaLocked()
                 scrollSamples.removeAll()
@@ -746,7 +789,12 @@ final class TrackpadEngine {
                 state = .twoPending(
                     startTime: t0,
                     frames: frames + 1,
-                    ids: ids,
+                    id0: id0,
+                    s0x: s0x,
+                    s0y: s0y,
+                    id1: id1,
+                    s1x: s1x,
+                    s1y: s1y,
                     startCentroidX: scx,
                     startCentroidY: scy,
                     startDistMM: sDist,
@@ -759,20 +807,27 @@ final class TrackpadEngine {
 
         case .twoPinching(let lastDist, let lastStepDist):
             if settings.nativeSmoothZoom {
-                let deltaRatio = (distMM / max(lastDist, 5.0)) - 1.0
-                if abs(deltaRatio) > 0.0015 && abs(deltaRatio) < 0.4 {
-                    postNativeMagnifyLocked(magnification: deltaRatio, phase: 2)
+                // Linear millimeter scaling avoids log(d2/d1)'s 1/d blow-up on zoom-out and weakness on
+                // zoom-in (especially when adjacent fingers split late at ~20-25mm and top out around ~45mm).
+                // Only advance lastDistMM once accumulated zoom crosses 0.4% so slow 152Hz pinches never drop!
+                let deltaMM = distMM - lastDist
+                let rawDelta = deltaMM >= 0 ? (deltaMM / 17.0) : (deltaMM / 28.0)
+                if abs(rawDelta) >= 0.004 {
+                    let clamped = max(-0.22, min(0.22, rawDelta))
+                    postNativeMagnifyLocked(magnification: clamped, phase: 2)
+                    state = .twoPinching(lastDistMM: distMM, lastStepDistMM: lastStepDist)
+                } else {
+                    state = .twoPinching(lastDistMM: lastDist, lastStepDistMM: lastStepDist)
                 }
-                state = .twoPinching(lastDistMM: distMM, lastStepDistMM: lastStepDist)
             } else {
                 let step = distMM - lastStepDist
-                if abs(step) >= 8.0 {
+                if abs(step) >= 7.0 {
                     let zoomIn = step > 0
                     sendZoomStepLocked(zoomIn: zoomIn)
                     onGestureEvent?(zoomIn ? "双指放大" : "双指缩小")
                     state = .twoPinching(lastDistMM: distMM, lastStepDistMM: distMM)
                 } else {
-                    state = .twoPinching(lastDistMM: distMM, lastStepDistMM: lastStepDist)
+                    state = .twoPinching(lastDistMM: lastDist, lastStepDistMM: lastStepDist)
                 }
             }
 
@@ -783,7 +838,12 @@ final class TrackpadEngine {
             state = .twoPending(
                 startTime: now,
                 frames: 1,
-                ids: [c0.id, c1.id],
+                id0: c0.id,
+                s0x: c0.x,
+                s0y: c0.y,
+                id1: c1.id,
+                s1x: c1.x,
+                s1y: c1.y,
                 startCentroidX: cx,
                 startCentroidY: cy,
                 startDistMM: distMM,
@@ -797,7 +857,12 @@ final class TrackpadEngine {
             state = .twoPending(
                 startTime: now,
                 frames: 1,
-                ids: [c0.id, c1.id],
+                id0: c0.id,
+                s0x: c0.x,
+                s0y: c0.y,
+                id1: c1.id,
+                s1x: c1.x,
+                s1y: c1.y,
                 startCentroidX: cx,
                 startCentroidY: cy,
                 startDistMM: distMM,
@@ -811,7 +876,12 @@ final class TrackpadEngine {
             state = .twoPending(
                 startTime: now,
                 frames: 1,
-                ids: [c0.id, c1.id],
+                id0: c0.id,
+                s0x: c0.x,
+                s0y: c0.y,
+                id1: c1.id,
+                s1x: c1.x,
+                s1y: c1.y,
                 startCentroidX: cx,
                 startCentroidY: cy,
                 startDistMM: distMM,
@@ -1254,6 +1324,7 @@ final class TrackpadEngine {
     }
 
     private func beginScrollPhaseIfNeededLocked() {
+        flushPendingClickUpLocked()
         guard !isScrollPhaseActive else { return }
         isScrollPhaseActive = true
         postScrollPixelsLocked(dx: 0, dy: 0, scrollPhase: 1, momentumPhase: 0) // Began = 1
@@ -1328,6 +1399,11 @@ final class TrackpadEngine {
 
     private func moveCursorByLocked(dx: Double, dy: Double, dragging: Bool) {
         guard !dryRun else { return }
+        // Always finish any pending tap mouseUp at its original click position BEFORE moving the cursor,
+        // otherwise moving within the click-hold window turns a normal single click into an unwanted drag!
+        if !dragging && pendingClickUp != nil {
+            flushPendingClickUpLocked()
+        }
         let cur = currentCursorLocationLocked()
         let rawTarget = CGPoint(x: cur.x + dx, y: cur.y + dy)
         let clamped = clampToActiveDisplays(rawTarget)
@@ -1347,7 +1423,7 @@ final class TrackpadEngine {
         }
     }
 
-    /// Posts mouseDown immediately and releases mouseUp after 35ms (AppKit drops ~10% of 0ms clicks).
+    /// Posts mouseDown immediately and releases mouseUp after 22ms (AppKit drops ~10% of 0ms clicks).
     private func postTimedClickLocked(downType: CGEventType, upType: CGEventType, button: CGMouseButton, at pos: CGPoint, clickState: Int64) {
         guard !dryRun else { return }
         flushPendingClickUpLocked()
@@ -1361,7 +1437,7 @@ final class TrackpadEngine {
         let token = clickTokenSeq
         pendingClickUp = PendingClickUp(upType: upType, button: button, position: pos, clickState: clickState, token: token)
 
-        asyncQueue.asyncAfter(deadline: .now() + .milliseconds(35)) { [weak self] in
+        asyncQueue.asyncAfter(deadline: .now() + .milliseconds(22)) { [weak self] in
             guard let self = self else { return }
             self.stateLock.lock()
             defer { self.stateLock.unlock() }
@@ -1381,7 +1457,7 @@ final class TrackpadEngine {
         }
     }
 
-    private func performLeftClickLocked(now: Double) {
+    private func performLeftClickLocked(now: Double, padX: Double, padY: Double) {
         dockOverlay = .none
         let pos = currentCursorLocationLocked()
         let doubleInterval = NSEvent.doubleClickInterval
@@ -1392,6 +1468,8 @@ final class TrackpadEngine {
         }
         lastTapTime = now
         lastTapPos = pos
+        lastTapPadX = padX
+        lastTapPadY = padY
 
         postTimedClickLocked(downType: .leftMouseDown, upType: .leftMouseUp, button: .left, at: pos, clickState: clickStreak)
     }
@@ -1437,6 +1515,7 @@ final class TrackpadEngine {
     // MARK: - Native Smooth Trackpad Magnify (CGEvent Type 29)
 
     private func beginNativeMagnifyLocked() {
+        flushPendingClickUpLocked()
         endScrollPhaseIfNeededLocked()
         guard !isNativeMagnifying else { return }
         isNativeMagnifying = true
@@ -1450,6 +1529,7 @@ final class TrackpadEngine {
     }
 
     private func postNativeMagnifyLocked(magnification: Double, phase: Int64) {
+        onMagnifyPosted?(magnification, phase)
         guard !dryRun else { return }
         let pos = currentCursorLocationLocked()
         guard let ev = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: pos, mouseButton: .left) else { return }

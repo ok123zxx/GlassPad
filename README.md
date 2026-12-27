@@ -97,7 +97,7 @@ flowchart LR
 - 兼容标准 USB HID Multi-Touch 的 `ILITEK-TP` 触控板（`VID 0x222a / PID 0x0001`）
 
 ### 方式一：直接下载预编译版本（推荐，无需 Xcode）
-1. 前往 **[GitHub Releases 最新版本](https://github.com/ok123zxx/GlassPad/releases/latest)** 下载通用安装包 `GlassPad-v1.0.0-macOS-universal.dmg`（或 `.zip`）。
+1. 前往 **[GitHub Releases 最新版本](https://github.com/ok123zxx/GlassPad/releases/latest)** 下载通用安装包 `GlassPad-v1.0.1-macOS-universal.dmg`（或 `.zip`）。
 2. 将 `GlassPad.app` 拖入 `/Applications`（应用程序文件夹）。
 3. **移除 macOS 隔离属性**（开源项目未购买 Apple Developer 年费公证，直接双击可能会提示「已损坏」或「无法验证开发者」），在「终端」中执行一行命令：
    ```bash

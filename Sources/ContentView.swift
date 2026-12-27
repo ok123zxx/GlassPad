@@ -652,7 +652,7 @@ struct ContentView: View {
                         get: { vm.settings.tapToClick },
                         set: { v in vm.updateSettings { $0.tapToClick = v } }
                     ))
-                    Toggle("双击按住拖拽窗口/文本", isOn: Binding(
+                    Toggle("双击按住拖拽（已用三指拖移时建议关闭）", isOn: Binding(
                         get: { vm.settings.doubleTapToDrag },
                         set: { v in vm.updateSettings { $0.doubleTapToDrag = v } }
                     ))

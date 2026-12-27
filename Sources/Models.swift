@@ -87,7 +87,7 @@ struct TrackpadSettings: Codable, Equatable {
     var pointerSpeed: Double = 1.65
     var pointerAcceleration: Double = 0.65
     var tapToClick: Bool = true
-    var doubleTapToDrag: Bool = true
+    var doubleTapToDrag: Bool = false
     var twoFingerRightClick: Bool = true
     var naturalScrolling: Bool = true
     var scrollSpeed: Double = 1.5
@@ -115,7 +115,7 @@ struct TrackpadSettings: Codable, Equatable {
         pointerSpeed = try c.decodeIfPresent(Double.self, forKey: .pointerSpeed) ?? 1.65
         pointerAcceleration = try c.decodeIfPresent(Double.self, forKey: .pointerAcceleration) ?? 0.65
         tapToClick = try c.decodeIfPresent(Bool.self, forKey: .tapToClick) ?? true
-        doubleTapToDrag = try c.decodeIfPresent(Bool.self, forKey: .doubleTapToDrag) ?? true
+        doubleTapToDrag = try c.decodeIfPresent(Bool.self, forKey: .doubleTapToDrag) ?? false
         twoFingerRightClick = try c.decodeIfPresent(Bool.self, forKey: .twoFingerRightClick) ?? true
         naturalScrolling = try c.decodeIfPresent(Bool.self, forKey: .naturalScrolling) ?? true
         scrollSpeed = try c.decodeIfPresent(Double.self, forKey: .scrollSpeed) ?? 1.5
