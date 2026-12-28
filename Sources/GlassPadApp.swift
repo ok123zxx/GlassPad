@@ -2,23 +2,29 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
     private var window: NSWindow?
     private var statusItem: NSStatusItem?
     private let viewModel = AppViewModel()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.setActivationPolicy(.regular)
+        // Stay silently in the menu bar tray (no Dock icon, no window popup) unless explicitly opened
+        // or permissions still need initial first-run setup.
+        NSApp.setActivationPolicy(.accessory)
 
         setupApplicationMenu()
         setupMenuBar()
-        setupMainWindow()
 
         viewModel.onModeChanged = { [weak self] _ in
             self?.rebuildStatusMenu()
         }
         viewModel.start()
         rebuildStatusMenu()
+
+        // Only auto-open the control panel on first run if macOS permissions aren't granted yet
+        if !viewModel.permissions.canControlCursor {
+            showMainWindow()
+        }
     }
 
     private func setupApplicationMenu() {
@@ -26,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         let appMenuItem = NSMenuItem()
         let appMenu = NSMenu(title: "GlassPad")
-        appMenu.addItem(withTitle: "隐藏 GlassPad", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: "隐藏控制面板", action: #selector(hideMainWindow), keyEquivalent: "h")
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "退出 GlassPad（释放触控板）", action: #selector(quitApp), keyEquivalent: "q")
         appMenuItem.submenu = appMenu
@@ -34,7 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         let windowMenuItem = NSMenuItem()
         let windowMenu = NSMenu(title: "窗口")
-        windowMenu.addItem(withTitle: "关闭窗口（后台继续运行）", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        windowMenu.addItem(withTitle: "隐藏控制面板（后台继续运行）", action: #selector(hideMainWindow), keyEquivalent: "w")
         windowMenu.addItem(withTitle: "最小化", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
         windowMenuItem.submenu = windowMenu
         mainMenu.addItem(windowMenuItem)
@@ -47,7 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        // Keep running in menu bar so trackpad keeps working when main window is closed!
+        // Keep running silently in menu bar tray when control panel is hidden!
         return false
     }
 
@@ -56,7 +62,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return true
     }
 
-    private func setupMainWindow() {
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        hideMainWindow()
+        return false
+    }
+
+    func windowDidMiniaturize(_ notification: Notification) {
+        viewModel.setPanelVisible(false)
+    }
+
+    func windowDidDeminiaturize(_ notification: Notification) {
+        viewModel.setPanelVisible(true)
+    }
+
+    private func ensureMainWindow() -> NSWindow {
+        if let existing = window {
+            return existing
+        }
         let rootView = ContentView(vm: viewModel)
         let hosting = NSHostingView(rootView: rootView)
 
@@ -71,15 +93,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         win.isReleasedWhenClosed = false
         win.delegate = self
         win.center()
-        win.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
         self.window = win
+        return win
     }
 
     private func setupMenuBar() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         self.statusItem = item
         rebuildStatusMenu()
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        // Refresh live device/visibility state whenever the user opens the tray menu
+        updateMenuItems(menu)
     }
 
     private func rebuildStatusMenu() {
@@ -92,7 +118,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
 
         let menu = NSMenu()
-        let titleItem = NSMenuItem(title: "GlassPad (\(viewModel.mode.title))", action: nil, keyEquivalent: "")
+        menu.delegate = self
+        updateMenuItems(menu)
+        item.menu = menu
+    }
+
+    private func updateMenuItems(_ menu: NSMenu) {
+        menu.removeAllItems()
+
+        let snap = viewModel.hidController.snapshot()
+        let devStatus = snap.seized ? "已连接" : (snap.deviceConnected ? "未接管" : "未检测到设备")
+        let titleItem = NSMenuItem(title: "GlassPad · \(viewModel.mode.shortTitle)（\(devStatus)）", action: nil, keyEquivalent: "")
         titleItem.isEnabled = false
         menu.addItem(titleItem)
         menu.addItem(.separator())
@@ -107,15 +143,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         menu.addItem(.separator())
 
-        let showItem = NSMenuItem(title: "打开主窗口", action: #selector(showMainWindow), keyEquivalent: "o")
-        showItem.target = self
-        menu.addItem(showItem)
+        let isVisible = window?.isVisible == true && window?.isMiniaturized == false
+        let panelItem = NSMenuItem(
+            title: isVisible ? "隐藏控制面板" : "显示控制面板",
+            action: #selector(toggleMainWindow),
+            keyEquivalent: ","
+        )
+        panelItem.target = self
+        menu.addItem(panelItem)
+
+        menu.addItem(.separator())
 
         let quitItem = NSMenuItem(title: "退出 GlassPad（释放触控板）", action: #selector(quitApp), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
-
-        item.menu = menu
     }
 
     @objc private func selectMode(_ sender: NSMenuItem) {
@@ -124,9 +165,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
+    @objc private func toggleMainWindow() {
+        if let win = window, win.isVisible && !win.isMiniaturized {
+            hideMainWindow()
+        } else {
+            showMainWindow()
+        }
+    }
+
     @objc private func showMainWindow() {
-        window?.makeKeyAndOrderFront(nil)
+        let win = ensureMainWindow()
+        viewModel.setPanelVisible(true)
+        if win.isMiniaturized {
+            win.deminiaturize(nil)
+        }
+        win.orderFrontRegardless()
+        win.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    @objc private func hideMainWindow() {
+        window?.orderOut(nil)
+        viewModel.setPanelVisible(false)
     }
 
     @objc private func quitApp() {

@@ -19,7 +19,7 @@
   - 实时 10 点彩色触控画布 + 轨迹显示 + 实时报告率（Hz）+ 协议分布（`0x04` / `0x05` / `0x03`）。
   - 8 秒静置幽灵触控检测。
   - 15 秒原始 HID 帧抓包日志录制，配合 [tools/replay_test.swift](tools/replay_test.swift) 离线回归验证手势识别率与零误触。
-- **菜单栏常驻**：关闭主窗口后自动在顶部菜单栏后台运行，随时切换 `监测模式（隔离）` / `妙控板模式` / `暂停（释放设备）`。
+- **纯状态栏托盘静默常驻（`LSUIElement`）**：启动默认不弹窗口、不占 Dock 图标、不进 `⌘Tab`，直接后台进入「妙控板模式」（仅首次未授权时自动弹出引导窗口）；控制面板延迟创建，隐藏或最小化时自动暂停 30fps SwiftUI 画布轮询，待机 CPU 接近 `0%`；状态栏菜单实时显示连接状态并随时切换 `监测模式（隔离）` / `妙控板模式` / `暂停（释放设备）` 或显示/隐藏控制面板。
 
 ---
 
@@ -97,7 +97,7 @@ flowchart LR
 - 兼容标准 USB HID Multi-Touch 的 `ILITEK-TP` 触控板（`VID 0x222a / PID 0x0001`）
 
 ### 方式一：直接下载预编译版本（推荐，无需 Xcode）
-1. 前往 **[GitHub Releases 最新版本](https://github.com/ok123zxx/GlassPad/releases/latest)** 下载通用安装包 `GlassPad-v1.0.1-macOS-universal.dmg`（或 `.zip`）。
+1. 前往 **[GitHub Releases 最新版本](https://github.com/ok123zxx/GlassPad/releases/latest)** 下载通用安装包 `GlassPad-v1.0.2-macOS-universal.dmg`（或 `.zip`）。
 2. 将 `GlassPad.app` 拖入 `/Applications`（应用程序文件夹）。
 3. **移除 macOS 隔离属性**（开源项目未购买 Apple Developer 年费公证，直接双击可能会提示「已损坏」或「无法验证开发者」），在「终端」中执行一行命令：
    ```bash
@@ -171,7 +171,8 @@ swiftc -swift-version 5 -parse-as-library -framework AppKit -framework CoreGraph
 ## 后续路线图
 
 - [ ] **自定义快捷键控制面板模式**：一键切换模式，将玻璃划分为可定制网格按键区（音量、亮度、切换常用 App、自定义组合键），支持玻璃下垫自定义打印布局图。
-- [ ] **开机自启动（`SMAppService`）与启动静默隐藏到菜单栏**。
+- [ ] **开机自启动（`SMAppService`）**。
+- [x] **纯状态栏托盘静默运行与待机零开销**（`LSUIElement` + `.accessory` 默认不弹窗口/无 Dock 图标，仅首次未授权时弹出引导窗口；控制面板隐藏或最小化时自动暂停 30fps SwiftUI 画布轮询，后台待机 CPU 接近 `0%`）。
 - [ ] **边缘防误触屏蔽区**（Palm Rejection / 掌根防误触设置）。
 - [x] **8.4 寸 4:3 倾斜外壳 3D 打印 STL / STEP 模型**（已完成工业级白色 SLA 打印实装验证，隐藏 `ILITEK 2511` 控制板、FPC 排线与 USB 磁环，详见 [docs/04-enclosure-cad-and-printing.md](docs/04-enclosure-cad-and-printing.md) 与 [cad/taobao_print_pack/](cad/taobao_print_pack/)）。
 

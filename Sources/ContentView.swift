@@ -10,6 +10,7 @@ final class AppViewModel: ObservableObject {
 
     let hidController = HIDController()
     private var uiTimer: Timer?
+    private var isPanelVisible: Bool = false
 
     var onModeChanged: ((OperatingMode) -> Void)?
 
@@ -25,17 +26,31 @@ final class AppViewModel: ObservableObject {
     func start() {
         hidController.start()
         refreshPermissions()
+    }
 
-        uiTimer?.invalidate()
-        uiTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                guard let self = self else { return }
-                self.telemetry = self.hidController.snapshot()
+    /// Starts 30fps SwiftUI telemetry polling ONLY while the control panel window is visible,
+    /// keeping background idle CPU near 0% when hidden in the menu bar tray.
+    func setPanelVisible(_ visible: Bool) {
+        isPanelVisible = visible
+        if visible {
+            refreshPermissions()
+            telemetry = hidController.snapshot()
+            if uiTimer == nil {
+                uiTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
+                    Task { @MainActor [weak self] in
+                        guard let self = self, self.isPanelVisible else { return }
+                        self.telemetry = self.hidController.snapshot()
+                    }
+                }
             }
+        } else {
+            uiTimer?.invalidate()
+            uiTimer = nil
         }
     }
 
     func shutdown() {
+        isPanelVisible = false
         uiTimer?.invalidate()
         uiTimer = nil
         hidController.stop()
